@@ -1,0 +1,883 @@
+/* ========================================
+   PHISHING HUNTER
+   style.css
+   ======================================== */
+
+/* ===== 基本設定 ===== */
+
+:root {
+    --bg: #071426;
+    --bg-secondary: #0b1c33;
+    --panel: #10243e;
+    --panel-light: #173451;
+
+    --primary: #00c8ff;
+    --primary-light: #65e3ff;
+
+    --text: #f2f8ff;
+    --text-secondary: #a7bfd4;
+
+    --success: #22c55e;
+    --danger: #ff5267;
+    --warning: #ffca55;
+
+    --border: rgba(100, 190, 255, 0.2);
+
+    --radius: 16px;
+    --shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+
+    font-family:
+        "Segoe UI",
+        "Yu Gothic",
+        "Meiryo",
+        sans-serif;
+
+    background: var(--bg);
+    color: var(--text);
+
+    line-height: 1.7;
+    overflow-x: hidden;
+}
+
+button {
+    font: inherit;
+    cursor: pointer;
+}
+
+button:focus-visible {
+    outline: 3px solid var(--warning);
+    outline-offset: 4px;
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.background {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+
+    pointer-events: none;
+
+    background:
+        radial-gradient(
+            circle at 20% 15%,
+            rgba(0, 200, 255, 0.12),
+            transparent 35%
+        ),
+        radial-gradient(
+            circle at 85% 75%,
+            rgba(60, 100, 255, 0.1),
+            transparent 40%
+        ),
+        linear-gradient(
+            135deg,
+            #071426,
+            #0a1c32
+        );
+}
+
+/* ===== ヘッダー ===== */
+
+.header {
+    width: 100%;
+
+    background: rgba(7, 20, 38, 0.95);
+    border-bottom: 1px solid var(--border);
+
+    position: sticky;
+    top: 0;
+    z-index: 100;
+
+    backdrop-filter: blur(12px);
+}
+
+.header-inner {
+    max-width: 1200px;
+    margin: auto;
+    padding: 16px 24px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 1px;
+
+    color: var(--primary-light);
+}
+
+.logo-icon {
+    font-size: 25px;
+}
+
+.system-status {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+
+    color: var(--success);
+}
+
+/* ===== メイン ===== */
+
+.container {
+    width: min(100% - 32px, 1100px);
+    min-height: 65vh;
+
+    margin: 0 auto;
+    padding: 45px 0 70px;
+}
+
+.screen {
+    display: none;
+    animation: fadeIn 0.3s ease;
+}
+
+.screen.active {
+    display: block;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ===== タイトル画面 ===== */
+
+.hero {
+    text-align: center;
+    padding: 45px 20px 55px;
+}
+
+.hero-badge,
+.result-badge {
+    display: inline-block;
+
+    padding: 7px 18px;
+
+    border: 1px solid var(--primary);
+    border-radius: 100px;
+
+    color: var(--primary-light);
+    background: rgba(0, 200, 255, 0.08);
+
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.hero h1 {
+    margin: 25px 0 12px;
+
+    font-size: clamp(52px, 9vw, 100px);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: 3px;
+
+    text-shadow: 0 0 35px rgba(0, 200, 255, 0.2);
+}
+
+.hero h1 span {
+    color: var(--primary);
+}
+
+.hero h2 {
+    margin: 20px 0;
+
+    font-size: clamp(20px, 4vw, 30px);
+    font-weight: 700;
+}
+
+.hero-description {
+    margin: 25px auto 35px;
+
+    color: var(--text-secondary);
+    font-size: 16px;
+    line-height: 2;
+}
+
+/* ===== 共通ボタン ===== */
+
+.primary-button,
+.secondary-button {
+    display: block;
+
+    width: min(100%, 360px);
+    min-height: 54px;
+
+    margin: 18px auto;
+    padding: 13px 22px;
+
+    border-radius: 12px;
+
+    font-size: 16px;
+    font-weight: 800;
+
+    transition:
+        transform 0.2s,
+        background 0.2s,
+        box-shadow 0.2s;
+}
+
+.primary-button {
+    border: none;
+
+    color: #041320;
+
+    background: linear-gradient(
+        135deg,
+        #00c8ff,
+        #65e3ff
+    );
+
+    box-shadow: 0 5px 25px rgba(0, 200, 255, 0.2);
+}
+
+.primary-button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0, 200, 255, 0.35);
+}
+
+.secondary-button {
+    color: var(--text);
+
+    background: transparent;
+    border: 1px solid var(--border);
+}
+
+.secondary-button:hover:not(:disabled) {
+    background: var(--panel-light);
+}
+
+/* ===== ジャンル紹介 ===== */
+
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+
+    margin-top: 30px;
+}
+
+.feature-card {
+    padding: 25px 15px;
+
+    text-align: center;
+
+    background: rgba(16, 36, 62, 0.85);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+
+    transition:
+        transform 0.2s,
+        border-color 0.2s;
+}
+
+.feature-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--primary);
+}
+
+.feature-icon {
+    font-size: 35px;
+    margin-bottom: 10px;
+}
+
+.feature-card h3 {
+    margin: 8px 0;
+    font-size: 18px;
+}
+
+.feature-card p {
+    margin: 0;
+
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+/* ===== モード選択 ===== */
+
+.section-heading {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.section-heading h2 {
+    margin-bottom: 8px;
+
+    color: var(--primary-light);
+    font-size: clamp(25px, 5vw, 36px);
+    letter-spacing: 2px;
+}
+
+.section-heading p {
+    color: var(--text-secondary);
+}
+
+.setup-panel,
+.question-panel,
+.result-panel,
+.final-result {
+    width: min(100%, 800px);
+
+    margin: auto;
+    padding: 35px;
+
+    background: rgba(16, 36, 62, 0.95);
+
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+
+    box-shadow: var(--shadow);
+}
+
+.setting-group {
+    margin-bottom: 35px;
+}
+
+.setting-group h3 {
+    margin: 0 0 16px;
+
+    font-size: 18px;
+    color: var(--primary-light);
+}
+
+.selection-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+}
+
+.selection-button,
+.count-button {
+    min-height: 52px;
+    padding: 10px 6px;
+
+    color: var(--text);
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border);
+    border-radius: 10px;
+
+    font-size: 14px;
+    font-weight: 700;
+
+    transition: 0.2s;
+}
+
+.selection-button:hover,
+.count-button:hover {
+    border-color: var(--primary);
+}
+
+.selection-button.selected,
+.count-button.selected {
+    color: #041320;
+
+    background: var(--primary);
+    border-color: var(--primary);
+
+    box-shadow: 0 0 15px rgba(0, 200, 255, 0.25);
+}
+
+.setup-message {
+    min-height: 24px;
+    text-align: center;
+    color: var(--warning);
+    font-size: 14px;
+}
+
+/* ===== 問題画面 ===== */
+
+.quiz-header {
+    width: min(100%, 800px);
+    margin: 0 auto 25px;
+}
+
+.quiz-progress-info {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+
+    margin-bottom: 12px;
+
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--primary-light);
+}
+
+.progress-bar {
+    height: 10px;
+
+    overflow: hidden;
+
+    background: var(--panel-light);
+    border-radius: 100px;
+}
+
+.progress-fill {
+    width: 0%;
+    height: 100%;
+
+    background: linear-gradient(
+        90deg,
+        var(--primary),
+        var(--success)
+    );
+
+    border-radius: 100px;
+    transition: width 0.3s ease;
+}
+
+.question-category {
+    display: inline-block;
+
+    padding: 5px 14px;
+
+    color: var(--primary-light);
+    background: rgba(0, 200, 255, 0.1);
+
+    border: 1px solid var(--border);
+    border-radius: 100px;
+
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.question-panel h2 {
+    margin: 22px 0 10px;
+
+    font-size: clamp(21px, 4vw, 29px);
+}
+
+.question-instruction {
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+/* ===== 問題本文 ===== */
+
+.question-content {
+    margin: 25px 0;
+    padding: 25px;
+
+    background: #f4f7fb;
+    color: #172235;
+
+    border: 1px solid #d6e0eb;
+    border-radius: 12px;
+
+    font-size: 16px;
+    line-height: 1.9;
+
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.question-content a {
+    color: #075cb4;
+    text-decoration: underline;
+}
+
+/* ===== 回答ボタン ===== */
+
+.answer-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.answer-button {
+    min-height: 65px;
+
+    padding: 15px;
+
+    border-radius: 12px;
+
+    font-size: 16px;
+    font-weight: 800;
+
+    transition:
+        transform 0.2s,
+        background 0.2s;
+}
+
+.answer-button:hover:not(:disabled) {
+    transform: translateY(-2px);
+}
+
+.answer-button.danger {
+    color: #fff;
+
+    background: rgba(255, 82, 103, 0.16);
+    border: 2px solid var(--danger);
+}
+
+.answer-button.danger:hover:not(:disabled) {
+    background: rgba(255, 82, 103, 0.3);
+}
+
+.answer-button.safe {
+    color: #fff;
+
+    background: rgba(34, 197, 94, 0.13);
+    border: 2px solid var(--success);
+}
+
+.answer-button.safe:hover:not(:disabled) {
+    background: rgba(34, 197, 94, 0.28);
+}
+
+/* ===== 正解・解説 ===== */
+
+.result-panel {
+    text-align: center;
+}
+
+.result-icon {
+    width: 85px;
+    height: 85px;
+
+    display: grid;
+    place-items: center;
+
+    margin: 0 auto 20px;
+
+    font-size: 45px;
+    font-weight: 900;
+
+    color: var(--success);
+
+    background: rgba(34, 197, 94, 0.1);
+    border: 2px solid var(--success);
+    border-radius: 50%;
+}
+
+.result-icon.incorrect {
+    color: var(--danger);
+
+    background: rgba(255, 82, 103, 0.1);
+    border-color: var(--danger);
+}
+
+.result-panel h2 {
+    font-size: 32px;
+    margin: 10px 0;
+}
+
+#correct-answer-text {
+    color: var(--primary-light);
+    font-weight: 700;
+}
+
+.explanation-box {
+    margin: 30px 0;
+    padding: 25px;
+
+    text-align: left;
+
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.explanation-box h3 {
+    margin-top: 0;
+    color: var(--primary-light);
+}
+
+.explanation-box p {
+    margin-bottom: 0;
+
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* ===== 最終結果 ===== */
+
+.final-result {
+    text-align: center;
+}
+
+.final-result h2 {
+    margin: 20px 0;
+    font-size: 32px;
+}
+
+.score-display {
+    margin: 20px 0;
+
+    color: var(--primary);
+    font-size: clamp(70px, 15vw, 110px);
+    font-weight: 900;
+    line-height: 1.2;
+}
+
+.score-unit {
+    font-size: 25px;
+}
+
+.result-statistics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+
+    margin: 30px 0;
+}
+
+.stat-item {
+    padding: 20px 10px;
+
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.stat-label {
+    display: block;
+
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.stat-item strong {
+    display: block;
+
+    margin-top: 8px;
+
+    color: var(--primary-light);
+    font-size: 26px;
+}
+
+#result-message {
+    color: var(--text-secondary);
+    margin: 25px 0;
+}
+
+/* ===== フッター ===== */
+
+.footer {
+    padding: 30px 20px;
+
+    text-align: center;
+
+    background: rgba(4, 13, 26, 0.9);
+    border-top: 1px solid var(--border);
+}
+
+.footer p {
+    margin: 5px 0;
+    font-size: 13px;
+}
+
+.footer-note {
+    max-width: 700px;
+    margin: 15px auto !important;
+
+    color: var(--text-secondary);
+    font-size: 12px !important;
+}
+
+/* ========================================
+   タブレット対応
+   ======================================== */
+
+@media (max-width: 850px) {
+
+    .feature-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .selection-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .container {
+        padding-top: 30px;
+    }
+}
+
+/* ========================================
+   スマートフォン対応
+   ======================================== */
+
+@media (max-width: 600px) {
+
+    .header-inner {
+        padding: 13px 15px;
+    }
+
+    .logo {
+        font-size: 13px;
+        letter-spacing: 0;
+    }
+
+    .logo-icon {
+        font-size: 21px;
+    }
+
+    .system-status {
+        font-size: 9px;
+        letter-spacing: 0;
+    }
+
+    .container {
+        width: calc(100% - 24px);
+        padding: 20px 0 45px;
+    }
+
+    .hero {
+        padding: 35px 5px;
+    }
+
+    .hero h1 {
+        font-size: clamp(43px, 12vw, 65px);
+        letter-spacing: 1px;
+    }
+
+    .hero-description {
+        font-size: 14px;
+    }
+
+    .feature-grid {
+        gap: 10px;
+    }
+
+    .feature-card {
+        padding: 18px 10px;
+    }
+
+    .feature-card h3 {
+        font-size: 15px;
+    }
+
+    .feature-card p {
+        font-size: 12px;
+    }
+
+    .setup-panel,
+    .question-panel,
+    .result-panel,
+    .final-result {
+        padding: 22px 15px;
+    }
+
+    .selection-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .selection-button,
+    .count-button {
+        font-size: 13px;
+    }
+
+    .question-content {
+        padding: 17px 14px;
+        font-size: 14px;
+    }
+
+    .answer-buttons {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .answer-button {
+        min-height: 58px;
+    }
+
+    .quiz-progress-info {
+        font-size: 12px;
+    }
+
+    .result-statistics {
+        gap: 7px;
+    }
+
+    .stat-item {
+        padding: 15px 5px;
+    }
+
+    .stat-item strong {
+        font-size: 21px;
+    }
+
+    .stat-label {
+        font-size: 11px;
+    }
+
+    .result-panel h2,
+    .final-result h2 {
+        font-size: 26px;
+    }
+
+    .explanation-box {
+        padding: 18px 15px;
+    }
+}
+
+/* ===== 小型スマホ対応 ===== */
+
+@media (max-width: 360px) {
+
+    .logo {
+        font-size: 11px;
+    }
+
+    .system-status {
+        font-size: 8px;
+    }
+
+    .hero h1 {
+        font-size: 40px;
+    }
+
+    .feature-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* ===== アニメーション軽減設定 ===== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

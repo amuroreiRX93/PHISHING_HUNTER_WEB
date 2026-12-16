@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#071426">
+
+    <title>PHISHING HUNTER | フィッシングか、真実か。</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <script src="questions.js" defer></script>
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+
+    <!-- 背景 -->
+    <div class="background"></div>
+
+    <!-- ヘッダー -->
+    <header class="header">
+
+        <div class="header-inner">
+
+            <div class="logo">
+                <span class="logo-icon">🛡️</span>
+                <span>PHISHING HUNTER</span>
+            </div>
+
+            <div class="header-right">
+                <span class="system-status">
+                    ● SYSTEM ONLINE
+                </span>
+            </div>
+
+        </div>
+
+    </header>
+
+    <main class="container">
+
+        <!-- ========================= -->
+        <!-- タイトル画面 -->
+        <!-- ========================= -->
+
+        <section id="home-screen" class="screen active">
+
+            <div class="hero">
+
+                <div class="hero-badge">
+                    CYBER SECURITY TRAINING
+                </div>
+
+                <h1>
+                    PHISHING<br>
+                    <span>HUNTER</span>
+                </h1>
+
+                <h2>
+                    フィッシングか、真実か。
+                </h2>
+
+                <p class="hero-description">
+                    あなたは、その通知を信じますか？<br>
+                    メール、SMS、Webサイト、電話。<br>
+                    日常に潜むフィッシング詐欺を見抜こう。
+                </p>
+
+                <button
+                    id="start-button"
+                    class="primary-button"
+                    type="button"
+                >
+                    判別に挑戦する
+                </button>
+
+            </div>
+
+            <div class="feature-grid">
+
+                <div class="feature-card">
+                    <div class="feature-icon">✉️</div>
+                    <h3>メール</h3>
+                    <p>偽装されたメールを見抜く</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">📱</div>
+                    <h3>SMS</h3>
+                    <p>不審なメッセージを判別</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">🌐</div>
+                    <h3>Webサイト</h3>
+                    <p>偽サイトの特徴を見極める</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">📞</div>
+                    <h3>電話</h3>
+                    <p>詐欺電話の手口を学ぶ</p>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ========================= -->
+        <!-- モード選択画面 -->
+        <!-- ========================= -->
+
+        <section id="mode-screen" class="screen">
+
+            <div class="section-heading">
+
+                <h2>TRAINING SETUP</h2>
+
+                <p>
+                    訓練内容を選択してください。
+                </p>
+
+            </div>
+
+            <div class="setup-panel">
+
+                <div class="setting-group">
+
+                    <h3>出題ジャンル</h3>
+
+                    <div class="selection-grid">
+
+                        <button
+                            class="selection-button selected"
+                            data-category="all"
+                            type="button"
+                        >
+                            総合
+                        </button>
+
+                        <button
+                            class="selection-button"
+                            data-category="mail"
+                            type="button"
+                        >
+                            メール
+                        </button>
+
+                        <button
+                            class="selection-button"
+                            data-category="sms"
+                            type="button"
+                        >
+                            SMS
+                        </button>
+
+                        <button
+                            class="selection-button"
+                            data-category="web"
+                            type="button"
+                        >
+                            Webサイト
+                        </button>
+
+                        <button
+                            class="selection-button"
+                            data-category="phone"
+                            type="button"
+                        >
+                            電話
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="setting-group">
+
+                    <h3>問題数</h3>
+
+                    <div class="selection-grid">
+
+                        <button
+                            class="count-button"
+                            data-count="5"
+                            type="button"
+                        >
+                            5問
+                        </button>
+
+                        <button
+                            class="count-button selected"
+                            data-count="10"
+                            type="button"
+                        >
+                            10問
+                        </button>
+
+                        <button
+                            class="count-button"
+                            data-count="20"
+                            type="button"
+                        >
+                            20問
+                        </button>
+
+                        <button
+                            class="count-button"
+                            data-count="50"
+                            type="button"
+                        >
+                            50問
+                        </button>
+
+                        <button
+                            class="count-button"
+                            data-count="100"
+                            type="button"
+                        >
+                            100問
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <p id="setup-message" class="setup-message" role="status"></p>
+
+                <button
+                    id="begin-training"
+                    class="primary-button"
+                    type="button"
+                >
+                    訓練開始
+                </button>
+
+                <button
+                    id="mode-back-button"
+                    class="secondary-button"
+                    type="button"
+                >
+                    戻る
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- ========================= -->
+        <!-- 問題画面 -->
+        <!-- ========================= -->
+
+        <section id="quiz-screen" class="screen">
+
+            <div class="quiz-header">
+
+                <div class="quiz-progress-info">
+
+                    <span id="question-number">
+                        QUESTION 1 / 10
+                    </span>
+
+                    <span id="current-score">
+                        SCORE : 0
+                    </span>
+
+                </div>
+
+                <div class="progress-bar">
+
+                    <div
+                        id="progress-fill"
+                        class="progress-fill"
+                    ></div>
+
+                </div>
+
+            </div>
+
+            <div class="question-panel">
+
+                <div class="question-category" id="question-category">
+                    MAIL SECURITY
+                </div>
+
+                <h2 id="question-title">
+                    この通知は信用できますか？
+                </h2>
+
+                <p class="question-instruction">
+                    表示された内容を確認し、判定してください。
+                </p>
+
+                <div
+                    id="question-content"
+                    class="question-content"
+                >
+                    <!-- JavaScriptで問題を表示 -->
+                </div>
+
+                <div class="answer-buttons">
+
+                    <button
+                        id="answer-phishing"
+                        class="answer-button danger"
+                        type="button"
+                    >
+                        フィッシング
+                    </button>
+
+                    <button
+                        id="answer-safe"
+                        class="answer-button safe"
+                        type="button"
+                    >
+                        フィッシングではない
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ========================= -->
+        <!-- 解説画面 -->
+        <!-- ========================= -->
+
+        <section id="explanation-screen" class="screen">
+
+            <div class="result-panel">
+
+                <div
+                    id="answer-result-icon"
+                    class="result-icon"
+                >
+                    ✓
+                </div>
+
+                <h2 id="answer-result-title">
+                    正解！
+                </h2>
+
+                <p id="correct-answer-text">
+                    正解：フィッシング
+                </p>
+
+                <div class="explanation-box">
+
+                    <h3>判定の解説</h3>
+
+                    <p id="explanation-text">
+                        ここに解説が表示されます。
+                    </p>
+
+                </div>
+
+                <button
+                    id="next-question"
+                    class="primary-button"
+                    type="button"
+                >
+                    次の問題へ
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- ========================= -->
+        <!-- 最終結果画面 -->
+        <!-- ========================= -->
+
+        <section id="result-screen" class="screen">
+
+            <div class="final-result">
+
+                <div class="result-badge">
+                    TRAINING COMPLETE
+                </div>
+
+                <h2>訓練終了！</h2>
+
+                <div class="score-display">
+
+                    <span id="final-score">
+                        0
+                    </span>
+
+                    <span class="score-unit">
+                        点
+                    </span>
+
+                </div>
+
+                <div class="result-statistics">
+
+                    <div class="stat-item">
+
+                        <span class="stat-label">
+                            正解数
+                        </span>
+
+                        <strong id="correct-count">
+                            0
+                        </strong>
+
+                    </div>
+
+                    <div class="stat-item">
+
+                        <span class="stat-label">
+                            不正解数
+                        </span>
+
+                        <strong id="incorrect-count">
+                            0
+                        </strong>
+
+                    </div>
+
+                    <div class="stat-item">
+
+                        <span class="stat-label">
+                            正答率
+                        </span>
+
+                        <strong id="accuracy-rate">
+                            0%
+                        </strong>
+
+                    </div>
+
+                </div>
+
+                <p id="result-message">
+                    お疲れさまでした！
+                </p>
+
+                <button
+                    id="retry-button"
+                    class="primary-button"
+                    type="button"
+                >
+                    もう一度挑戦
+                </button>
+
+                <button
+                    id="home-button"
+                    class="secondary-button"
+                    type="button"
+                >
+                    タイトルへ戻る
+                </button>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- フッター -->
+    <footer class="footer">
+
+        <p>
+            PHISHING HUNTER
+        </p>
+
+        <p>
+            フィッシングか、真実か。
+        </p>
+
+        <p class="footer-note">
+            本サイトはフィッシング詐欺への対策を学ぶための
+            教育用シミュレーションです。
+            実際の通知は公式窓口などで確認してください。
+        </p>
+
+    </footer>
+
+</body>
+</html>

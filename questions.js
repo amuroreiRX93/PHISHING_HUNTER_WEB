@@ -33,8 +33,121 @@ const CATEGORY_NAMES = {
  ]
 */
 
+function getScenarioSender(category, item) {
+    const scenarioText = `${item[0]} ${item[1]}`;
+    const senderRules = [
+        [/(警察|逮捕|捜査)/, "警察署"],
+        [/(銀行|口座|暗証番号|金融|カード|振込|決済)/, "銀行・カード窓口"],
+        [/(税金|税|行政|自治体|役所|給付金|公共施設|防災)/, "自治体窓口"],
+        [/(学校|授業|課題|学内|学習|学生|教室)/, "学校事務室"],
+        [/(図書館|貸出資料)/, "図書館"],
+        [/(病院|診察|医療)/, "医療機関"],
+        [/(配送|配達|宅配|荷物|再配達)/, "配送会社"],
+        [/(通信会社|通信契約|携帯料金|携帯)/, "通信サービス窓口"],
+        [/(取引先)/, "取引先担当者"],
+        [/(予約|施設|店舗)/, "予約先の窓口"],
+        [/(通販|注文|商品|購入|販売|返金|チケット|イベント)/, "販売・イベント窓口"],
+        [/(クラウド|容量|動画|ゲーム|SNS|アカウント|ログイン|認証|セキュリティ|サポート|ウイルス|PC)/, "サービス窓口"]
+    ];
+
+    const matchingRule = senderRules.find(([pattern]) => {
+        return pattern.test(scenarioText);
+    });
+
+    if (matchingRule) {
+        return matchingRule[1];
+    }
+
+    return category === "phone"
+        ? "発信者不明"
+        : "サービス窓口";
+}
+
+function createQuestionMetadata(category, index, item) {
+    const questionNumber = QUESTIONS.length + index + 1;
+    const isPhishing = item[2] === true;
+    const trainingDomain = "training.example.invalid";
+    const sender = getScenarioSender(category, item);
+    const receivedDate = `2026-12-${String((index % 28) + 1).padStart(2, "0")}`;
+
+    const metadataByCategory = {
+        mail: {
+            sender: sender,
+            senderAddress: `contact-${questionNumber}@mail.${trainingDomain}`,
+            receivedAt: `${receivedDate}T09:${String((index * 3) % 60).padStart(2, "0")}:00+09:00`,
+            url: `https://service.${trainingDomain}/case/${questionNumber}`,
+            phoneNumber: null,
+            callDuration: null
+        },
+        sms: {
+            sender: sender,
+            senderAddress: null,
+            receivedAt: `${receivedDate}T12:${String((index * 5) % 60).padStart(2, "0")}:00+09:00`,
+            url: `https://service.${trainingDomain}/case/${questionNumber}`,
+            phoneNumber: null,
+            callDuration: null
+        },
+        web: {
+            sender: "ページ運営者",
+            senderAddress: null,
+            receivedAt: `${receivedDate}T15:${String((index * 7) % 60).padStart(2, "0")}:00+09:00`,
+            url: `https://service.${trainingDomain}/case/${questionNumber}`,
+            phoneNumber: null,
+            callDuration: null
+        },
+        phone: {
+            sender: sender,
+            senderAddress: null,
+            receivedAt: `${receivedDate}T18:${String((index * 11) % 60).padStart(2, "0")}:00+09:00`,
+            url: null,
+            phoneNumber: null,
+            callDuration: `${30 + (index * 17) % 300}秒`
+        }
+    };
+
+    const base = metadataByCategory[category] || {
+        sender: null,
+        senderAddress: null,
+        receivedAt: null,
+        url: null,
+        phoneNumber: null,
+        callDuration: null
+    };
+
+    base.suspiciousPoints = isPhishing
+        ? [
+            "緊急性や恐怖心を煽る表現がある",
+            "本人確認の名目で機密情報を要求している",
+            "別経路で確認できる公式情報との一致を確認できない"
+          ]
+        : [
+            "公式記録または本人が行った操作と一致している",
+            "機密情報の追加要求や不自然な送金要求がない"
+          ];
+
+    return base;
+}
+
 function addQuestions(category, data) {
     data.forEach((item, index) => {
+        const metadata = createQuestionMetadata(category, index, item);
+        const customMetadata = item[4] && typeof item[4] === "object"
+            ? {
+                sender: item[4].sender,
+                senderAddress: item[4].senderAddress,
+                receivedAt: item[4].receivedAt,
+                url: item[4].url,
+                phoneNumber: item[4].phoneNumber,
+                callDuration: item[4].callDuration,
+                suspiciousPoints: item[4].suspiciousPoints
+            }
+            : {};
+        Object.keys(customMetadata).forEach((key) => {
+            if (typeof customMetadata[key] === "undefined") {
+                delete customMetadata[key];
+            }
+        });
+
         QUESTIONS.push({
             id: QUESTIONS.length + 1,
             category: category,
@@ -46,7 +159,9 @@ function addQuestions(category, data) {
             title: item[0],
             content: item[1],
             answer: item[2],
-            explanation: item[3]
+            explanation: item[3],
+            ...metadata,
+            ...customMetadata
         });
     });
 }
@@ -101,7 +216,7 @@ false,
 ],
 
 [
-"警察を名乗るメール",
+"捜査に関するメール",
 "件名：重要捜査通知\n\nあなたに逮捕状が発行されています。\n\n捜査を停止するため、指定口座へ送金してください。",
 true,
 "逮捕状を口実に金銭を要求しています。警察を名乗る詐欺を疑い、公式の相談窓口へ確認しましょう。"
@@ -143,7 +258,7 @@ false,
 ],
 
 [
-"偽のクラウド通知",
+"容量に関する通知",
 "件名：保存容量が不足しています\n\nデータを守るため、今すぐカード番号とパスワードを入力してください。",
 true,
 "容量不足の通知を利用して機密情報を要求しています。"
@@ -157,21 +272,21 @@ false,
 ],
 
 [
-"社内システムの偽通知",
+"社内手続きの案内",
 "件名：全社員の認証情報更新\n\n管理者の指示です。\n\nこのメールに社員IDとパスワードを返信してください。",
 true,
 "メールへのパスワード返信要求は危険です。組織の正式な手続きで確認しましょう。"
 ],
 
 [
-"公式イベント案内",
+"イベント日程のお知らせ",
 "件名：イベント開催のお知らせ\n\n参加登録したイベントの日程が届きました。\n\n主催者の公式サイトにも同じ内容があります。",
 false,
 "主催者の公式情報と一致しています。"
 ],
 
 [
-"偽のサポートメール",
+"端末サポートの連絡",
 "件名：ウイルス感染を検出\n\nあなたのPCは感染しています。\n\n遠隔操作ソフトをインストールしてください。",
 true,
 "突然の感染警告と遠隔操作ソフトの導入要求は危険です。"
@@ -185,7 +300,7 @@ false,
 ],
 
 [
-"請求書の偽装",
+"請求書の確認",
 "件名：未払い請求書\n\n添付ファイルのマクロを有効にして支払内容を確認してください。",
 true,
 "請求書を口実にマクロの有効化を要求するのは危険です。添付ファイルを開かず確認しましょう。"
@@ -199,7 +314,7 @@ false,
 ],
 
 [
-"本物そっくりの偽メール",
+"セキュリティ確認の案内",
 "件名：セキュリティ確認\n\n有名企業のロゴが表示されています。\n\nただし、リンク先は公式サイトと異なるドメインで、認証コードを要求しています。",
 true,
 "ロゴが本物でも安全とは限りません。リンク先のドメインと認証情報の要求に注意しましょう。"
@@ -213,21 +328,21 @@ false,
 ],
 
 [
-"取引先を装った変更依頼",
+"振込先変更の連絡",
 "件名：振込先口座の変更\n\nいつもの取引先を名乗っていますが、突然別口座への振込を要求しています。\n\n既知の連絡先に電話すると、変更していないと確認できました。",
 true,
 "取引先のなりすましが確認されています。振込先変更は別経路で確認することが重要です。"
 ],
 
 [
-"学校の正式なお知らせ",
+"学校の連絡",
 "件名：学内システムのメンテナンス\n\nメンテナンス予定が通知されました。\n\n学校の公式掲示と一致し、追加の個人情報も要求されていません。",
 false,
 "公式掲示で内容を確認できています。"
 ],
 
 [
-"認証コードを盗むメール",
+"認証コードの確認",
 "件名：本人確認の最終段階\n\n公式サイトと似た画面へ誘導されました。\n\nそこではパスワードとワンタイムコードの両方を要求しています。\n\n公式アプリには確認依頼がありません。",
 true,
 "偽ログイン画面で認証情報を盗もうとしている可能性が高いです。"
@@ -285,7 +400,7 @@ false,
 ],
 
 [
-"偽の警察通知",
+"捜査に関する連絡",
 "あなたは捜査対象です。\n\n指定口座へ保証金を振り込んでください。",
 true,
 "捜査を口実に金銭を要求しています。"
@@ -313,7 +428,7 @@ false,
 ],
 
 [
-"偽のカード会社",
+"カード利用に関する通知",
 "不正利用を検出しました。\n\nカード番号とセキュリティコードを返信してください。",
 true,
 "SMSへのカード情報返信要求は危険です。"
@@ -341,7 +456,7 @@ false,
 ],
 
 [
-"偽の行政通知",
+"給付手続きの案内",
 "給付金の受け取りにはATMでの操作が必要です。\n\n担当者の指示に従ってください。",
 true,
 "給付金を口実にATM操作を要求する詐欺が疑われます。"
@@ -355,7 +470,7 @@ false,
 ],
 
 [
-"不審なログイン案内",
+"ログインに関する通知",
 "海外からログインされました。\n\n確認のため、このURLでパスワードを入力してください。\n\n公式アプリの通知履歴には該当情報がありません。",
 true,
 "不安をあおって偽ログイン画面へ誘導しています。"
@@ -369,7 +484,7 @@ false,
 ],
 
 [
-"偽の配送通知",
+"配送先の確認",
 "配送先住所に問題があります。\n\n再配達のためカード情報を登録してください。",
 true,
 "再配達を口実にカード情報を要求しています。"
@@ -383,7 +498,7 @@ false,
 ],
 
 [
-"偽の通信会社",
+"契約状況の案内",
 "通信契約が停止されます。\n\nリンク先で銀行口座の暗証番号を入力してください。",
 true,
 "通信契約の確認に銀行の暗証番号を要求するのは不自然です。"
@@ -397,7 +512,7 @@ false,
 ],
 
 [
-"偽の本人確認",
+"本人確認の案内",
 "本人確認が必要です。\n\nリンク先のドメインは公式サイトと1文字違いです。",
 true,
 "正規ドメインに似せた偽サイトへ誘導する手口です。"
@@ -411,7 +526,7 @@ false,
 ],
 
 [
-"偽の返金通知",
+"返金手続きの案内",
 "返金手続きが必要です。\n\n返金を受けるにはATMで指定された操作を行ってください。",
 true,
 "返金を装ってATM操作を指示する詐欺が疑われます。"
@@ -427,175 +542,175 @@ true,
 addQuestions("web", [
 
 [
-"銀行の偽ログイン画面",
+"銀行口座の確認画面",
 "銀行のロゴが表示されています。\n\nURLは公式ドメインと異なります。\n\n口座番号、暗証番号、認証コードを要求しています。",
 true,
 "ロゴだけでは本物と判断できません。URLと要求内容を確認しましょう。"
 ],
 
 [
-"公式予約ページ",
+"施設予約ページ",
 "自分で保存していた公式サイトのブックマークからアクセスしました。\n\n予約情報も本人の記録と一致しています。",
 false,
 "自分で確認済みの公式サイトからアクセスしています。"
 ],
 
 [
-"偽の通販サイト",
+"オンラインストアの商品ページ",
 "人気商品が通常価格の95%引きです。\n\n支払い方法は個人口座への銀行振込のみです。\n\n販売事業者の情報も確認できません。",
 true,
 "極端な値引きや不自然な振込先は偽通販サイトの兆候です。"
 ],
 
 [
-"学校の公式ポータル",
+"学校ポータル",
 "学校から案内された公式URLを自分で入力してアクセスしました。\n\n授業情報が表示されています。",
 false,
 "学校から正式に案内されたURLを使用しています。"
 ],
 
 [
-"偽のクラウドサービス",
+"クラウドサービスのログイン画面",
 "URLの文字列が正規サービスに似ています。\n\nメールのリンクから開くと、認証コードを要求されました。",
 true,
 "類似ドメインを使った認証情報の窃取が疑われます。"
 ],
 
 [
-"公式図書館サイト",
+"図書館の利用ページ",
 "自治体の公式サイトから図書館ページへ移動しました。\n\n貸出情報が正しく表示されています。",
 false,
 "自治体の公式サイトからアクセスしています。"
 ],
 
 [
-"偽の動画サービス",
+"動画サービスの利用ページ",
 "無料視聴を始めるには、カード番号と銀行暗証番号の両方が必要と表示されています。",
 true,
 "サービス利用に銀行暗証番号を要求するのは危険です。"
 ],
 
 [
-"公式チケットサイト",
+"イベントチケットの販売ページ",
 "主催者の公式サイトから案内された正規販売ページです。\n\n購入内容も公式アカウントに記録されています。",
 false,
 "主催者の案内と購入履歴を確認できています。"
 ],
 
 [
-"偽の行政サイト",
+"給付手続きの案内ページ",
 "公的機関を名乗るサイトです。\n\n給付金の受け取りに電子マネーの番号を要求しています。",
 true,
 "公的給付金を口実に電子マネーを要求しています。"
 ],
 
 [
-"公式交通案内",
+"運行情報のページ",
 "鉄道会社の公式サイトから運行情報ページを開きました。\n\n運行情報を閲覧するだけで、個人情報の入力はありません。",
 false,
 "公式サイトから運行情報を確認しています。"
 ],
 
 [
-"偽のセキュリティ警告",
+"端末情報の確認画面",
 "画面に『ウイルス感染！』と表示され、指定の電話番号へ今すぐ電話するよう要求しています。",
 true,
 "偽の警告画面を使ったサポート詐欺の典型的な手口です。"
 ],
 
 [
-"公式施設案内",
+"公共施設の案内ページ",
 "自治体の公式サイトから公共施設の案内ページを開きました。\n\n住所と開館時間が掲載されています。",
 false,
 "公式サイトの情報ページです。"
 ],
 
 [
-"偽のログインページ",
+"サービスのアカウント画面",
 "見た目は有名サービスと同じです。\n\nしかしURLのドメインが異なり、パスワードの再入力を要求しています。",
 true,
 "見た目の再現だけでは安全性を判断できません。"
 ],
 
 [
-"公式学習サイト",
+"学習教材のページ",
 "学校の公式ポータルから教材ページを開きました。\n\n教材を閲覧できます。",
 false,
 "学校の公式ポータルからアクセスしています。"
 ],
 
 [
-"偽の決済画面",
+"支払い確認画面",
 "支払い確認のため、カード番号、暗証番号、認証コードをすべて入力するよう求めています。",
 true,
 "複数の機密情報をまとめて要求する危険な画面です。"
 ],
 
 [
-"公式オンラインショップ",
+"オンラインショップのページ",
 "自分で入力した正規URLからアクセスしました。\n\n販売事業者情報と購入履歴を確認できています。",
 false,
 "正規URLと購入履歴を確認しています。"
 ],
 
 [
-"偽のSNSログイン",
+"SNSアカウントの確認画面",
 "SNSのロゴが表示されています。\n\nリンク先はSNSの公式ドメインではありません。",
 true,
 "偽ログイン画面で認証情報を盗む手口が疑われます。"
 ],
 
 [
-"公式イベントサイト",
+"イベント参加案内ページ",
 "イベント主催者の公式ページから参加案内を確認しています。\n\n登録済みの内容と一致しています。",
 false,
 "公式ページの案内と登録内容が一致しています。"
 ],
 
 [
-"偽の本人確認サイト",
+"本人確認の案内ページ",
 "『本人確認をしないと口座停止』と表示されています。\n\n公式サイトとは異なるドメインです。",
 true,
 "緊急性を強調し、偽サイトへ誘導する手口です。"
 ],
 
 [
-"公式防災情報",
+"防災情報のページ",
 "自治体の公式サイトから防災情報を確認しています。\n\n避難所や防災マップが掲載されています。",
 false,
 "自治体の公式情報ページです。"
 ],
 
 [
-"HTTPSの偽サイト",
+"HTTPS接続のサイト",
 "URLはhttpsで始まっています。\n\nしかしドメインは公式サイトに似せた別の文字列です。\n\nログイン情報を要求しています。",
 true,
 "HTTPSは通信の暗号化を示すもので、サイトの正当性を保証しません。"
 ],
 
 [
-"公式サービスの設定画面",
+"サービスの設定画面",
 "公式アプリから開いた設定画面です。\n\n登録済みの設定内容が表示されています。",
 false,
 "公式アプリ内の設定画面です。"
 ],
 
 [
-"偽の求人サイト",
+"求人応募ページ",
 "応募する前に保証金を振り込むよう要求しています。\n\n運営会社の情報も確認できません。",
 true,
 "求人を装った金銭要求が疑われます。"
 ],
 
 [
-"公式通販の注文履歴",
+"注文履歴ページ",
 "自分で公式サイトへアクセスしました。\n\n過去の注文内容が正しく表示されています。",
 false,
 "公式サイトで本人の注文履歴を確認しています。"
 ],
 
 [
-"偽の金融サービス",
+"金融サービスのページ",
 "正規サービスに酷似したデザインです。\n\nURLは別ドメインで、銀行暗証番号とワンタイムコードを要求しています。",
 true,
 "デザインの模倣と認証情報の要求が組み合わされた危険なケースです。"
@@ -611,7 +726,7 @@ true,
 addQuestions("phone", [
 
 [
-"警察を名乗る電話",
+"捜査についての電話",
 "『あなたに逮捕状が出ています。逮捕を避けるには指定口座へ送金してください』",
 true,
 "警察を名乗って送金を要求する詐欺が疑われます。"
@@ -625,7 +740,7 @@ false,
 ],
 
 [
-"銀行を名乗る電話",
+"口座に関する電話",
 "『口座を守るため、暗証番号と認証コードを教えてください』",
 true,
 "電話で暗証番号や認証コードを要求するのは危険です。"
@@ -653,7 +768,7 @@ false,
 ],
 
 [
-"サポート詐欺",
+"PCサポートの案内",
 "『PCがウイルス感染しています。遠隔操作ソフトを入れてください』",
 true,
 "突然の電話で遠隔操作を要求するのは危険です。"
@@ -709,7 +824,7 @@ false,
 ],
 
 [
-"偽の通信会社",
+"契約状況の案内",
 "『契約が停止されます。銀行口座の暗証番号を教えてください』",
 true,
 "通信契約の確認を理由に銀行暗証番号を求めています。"
@@ -723,7 +838,7 @@ false,
 ],
 
 [
-"偽の行政職員",
+"給付手続きの案内",
 "『給付金を受け取るため、指定口座へ手数料を送金してください』",
 true,
 "給付金を口実に手数料を要求する詐欺が疑われます。"
@@ -737,7 +852,7 @@ false,
 ],
 
 [
-"偽のセキュリティ担当",
+"セキュリティ確認の電話",
 "『あなたの認証コードが必要です。今すぐ読み上げてください』",
 true,
 "認証コードを第三者へ渡してはいけません。"
@@ -751,21 +866,21 @@ false,
 ],
 
 [
-"巧妙な警察詐欺",
+"捜査への協力依頼",
 "『捜査に協力してください。誰にも相談せず、資産を安全な口座へ移してください』",
 true,
 "秘密保持を強要し、資産移動を指示するのは危険な兆候です。"
 ],
 
 [
-"公式サポートへの問い合わせ",
+"契約内容の問い合わせ",
 "自分から公式サイトに掲載された番号へ電話しました。\n\n契約内容の確認だけで、暗証番号などの要求はありません。",
 false,
 "自分で確認した公式窓口へ発信しています。"
 ],
 
 [
-"巧妙な銀行詐欺",
+"口座情報に関する電話",
 "『不正送金を防ぐため、今から届く認証コードを教えてください。急いでください』",
 true,
 "緊急性を強調して認証コードを盗もうとしています。"
@@ -886,3 +1001,163 @@ function getQuestions(category = "all", count = 10) {
         Math.min(safeCount, pool.length)
     );
 }
+
+
+// =====================================
+// 難易度別・間違えた問題・ジャンル成績
+// =====================================
+
+function getQuestionsByDifficulty(difficulty, category = "all", count = 0) {
+    const aliases = {
+        beginner: "初級",
+        easy: "初級",
+        intermediate: "中級",
+        medium: "中級",
+        advanced: "上級",
+        hard: "上級",
+        expert: "鬼級",
+        extreme: "鬼級"
+    };
+    const normalized =
+        typeof difficulty === "string"
+            ? (aliases[difficulty.toLowerCase()] || difficulty)
+            : difficulty;
+
+    let pool = QUESTIONS.filter(q => {
+        return q.difficulty === normalized &&
+            (category === "all" || q.category === category);
+    });
+
+    const safeCount = count === undefined || count === null
+        ? 0
+        : Math.max(0, Math.floor(Number(count) || 0));
+
+    if (safeCount > 0) {
+        pool = pool.slice(0, Math.min(safeCount, pool.length));
+    }
+
+    return pool;
+}
+
+function getWrongQuestions(wrongIds, category = "all") {
+    let ids = [];
+
+    if (Array.isArray(wrongIds)) {
+        wrongIds.forEach((item) => {
+            if (typeof item === "number") {
+                ids.push(item);
+            } else if (item && typeof item === "object") {
+                const explicitlyWrong =
+                    item.isCorrect === false ||
+                    item.correct === false ||
+                    item.wrong === true ||
+                    item.incorrect === true;
+                if (explicitlyWrong) {
+                    const id = item.questionId ?? item.id;
+                    if (typeof id === "number") {
+                        ids.push(id);
+                    }
+                }
+            }
+        });
+    } else if (wrongIds && typeof wrongIds === "object") {
+        if (Array.isArray(wrongIds.wrongIds)) {
+            ids = wrongIds.wrongIds;
+        } else if (Array.isArray(wrongIds.incorrectIds)) {
+            ids = wrongIds.incorrectIds;
+        } else if (Array.isArray(wrongIds.questionIds)) {
+            ids = wrongIds.questionIds;
+        } else {
+            Object.keys(wrongIds).forEach((key) => {
+                if (wrongIds[key] === false) {
+                    const id = Number(key);
+                    if (Number.isInteger(id)) {
+                        ids.push(id);
+                    }
+                }
+            });
+        }
+    }
+
+    const idSet = new Set(ids.map(Number).filter(Number.isInteger));
+    return QUESTIONS.filter(q =>
+        idSet.has(q.id) &&
+        (category === "all" || q.category === category)
+    );
+}
+
+function getGenreStatistics(results) {
+    const categories = ["all", "mail", "sms", "web", "phone"];
+    const stats = {};
+
+    categories.forEach((category) => {
+        stats[category] = {
+            total: 0,
+            correct: 0,
+            incorrect: 0,
+            accuracy: 0,
+            accuracyRate: 0
+        };
+    });
+
+    if (!Array.isArray(results)) {
+        return stats;
+    }
+
+    results.forEach((result) => {
+        if (!result || typeof result !== "object") {
+            return;
+        }
+
+        const question =
+            typeof result.questionId === "number"
+                ? QUESTIONS.find(q => q.id === result.questionId)
+                : typeof result.id === "number"
+                    ? QUESTIONS.find(q => q.id === result.id)
+                    : null;
+        const category = result.category ||
+            (question ? question.category : null);
+        const isCorrect =
+            result.isCorrect === true ||
+            result.correct === true ||
+            result.answerCorrect === true;
+
+        if (!isCorrect && result.isCorrect !== false &&
+            result.correct !== false &&
+            result.answerCorrect !== false) {
+            return;
+        }
+
+        const categoriesToUpdate =
+            category && stats[category]
+                ? ["all", category]
+                : ["all"];
+
+        categoriesToUpdate.forEach((key) => {
+            stats[key].total++;
+            if (isCorrect) {
+                stats[key].correct++;
+            } else {
+                stats[key].incorrect++;
+            }
+        });
+    });
+
+    categories.forEach((category) => {
+        const value = stats[category];
+        const accuracy = value.total === 0
+            ? 0
+            : Math.round((value.correct / value.total) * 100);
+        value.accuracy = accuracy;
+        value.accuracyRate = accuracy;
+    });
+
+    return stats;
+}
+
+// 互換性と用途別の読みやすさのために、同等の別名を提供する
+const getQuestionsByLevel = getQuestionsByDifficulty;
+const getMissedQuestions = getWrongQuestions;
+const getIncorrectQuestions = getWrongQuestions;
+const analyzeGenrePerformance = getGenreStatistics;
+const getCategoryStatistics = getGenreStatistics;

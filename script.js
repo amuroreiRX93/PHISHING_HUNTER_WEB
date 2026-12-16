@@ -2,10 +2,12 @@
 
 /*
 ========================================
- PHISHING HUNTER
+ PHISHING HUNTER Ver.1.1
  script.js
 
  フィッシングか、真実か。
+
+ iPhone風UI対応版
 
  対応：
  - index.html
@@ -71,7 +73,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const state = {
 
         category: "all",
-
         requestedCount: 10,
 
         questions: [],
@@ -79,32 +80,26 @@ document.addEventListener("DOMContentLoaded", () => {
         currentIndex: 0,
 
         correct: 0,
-
         incorrect: 0,
 
         answered: false,
 
         startedAt: null,
-
         finishedAt: null
 
     };
 
 
     // =====================================
-    // カテゴリ表示名
+    // カテゴリ名
     // =====================================
 
     const categoryLabels = {
 
         all: "総合",
-
         mail: "メール",
-
         sms: "SMS",
-
         web: "Webサイト",
-
         phone: "電話"
 
     };
@@ -129,24 +124,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
         });
 
-        window.scrollTo({
-            top: 0,
-            behavior: "instant"
-        });
+        window.scrollTo(0, 0);
 
     }
 
 
     // =====================================
-    // 設定ボタンの選択状態
+    // ボタン選択
     // =====================================
 
     function selectButton(buttons, selectedButton) {
 
         buttons.forEach((button) => {
 
-            const selected =
-                button === selectedButton;
+            const selected = button === selectedButton;
 
             button.classList.toggle(
                 "selected",
@@ -185,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // =====================================
-    // 設定表示更新
+    // 設定メッセージ
     // =====================================
 
     function updateSetupMessage() {
@@ -235,8 +226,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         button.addEventListener("click", () => {
 
-            state.category =
-                button.dataset.category;
+            state.category = button.dataset.category;
 
             selectButton(
                 categoryButtons,
@@ -274,19 +264,507 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // =====================================
-    // 問題文を安全に表示
+    // HTML要素生成
     // =====================================
 
-    function displayQuestionContent(text) {
+    function createElement(tag, className = "", text) {
 
-        /*
-         textContentを使用することで、
-         問題文にHTMLが含まれていても
-         HTMLとして実行されない。
-        */
+        const element = document.createElement(tag);
 
-        questionContent.textContent =
-            String(text ?? "");
+        if (className) {
+            element.className = className;
+        }
+
+        if (text !== undefined) {
+            element.textContent = String(text);
+        }
+
+        return element;
+
+    }
+
+    function formatReceivedAt(value) {
+        if (typeof value !== "string") {
+            return "受信日時情報なし";
+        }
+
+        const match = value.match(
+            /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/
+        );
+        if (!match) {
+            return "受信日時情報なし";
+        }
+
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        const hour = Number(match[4]);
+        const minute = Number(match[5]);
+        const date = new Date(Date.UTC(year, month - 1, day));
+
+        if (
+            month < 1 || month > 12 ||
+            date.getUTCMonth() !== month - 1 ||
+            date.getUTCDate() !== day ||
+            hour > 23 ||
+            minute > 59
+        ) {
+            return "受信日時情報なし";
+        }
+
+        return `${month}月${day}日 ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+    }
+
+    function formatCallDuration(value) {
+        let totalSeconds;
+
+        if (typeof value === "number" && Number.isFinite(value)) {
+            totalSeconds = Math.floor(value);
+        } else if (typeof value === "string") {
+            const clockMatch = value.match(/^(\d+):([0-5]\d)$/);
+            const secondsMatch = value.match(/^(\d+(?:\.\d+)?)\s*(?:秒|s)?$/i);
+
+            if (clockMatch) {
+                totalSeconds =
+                    Number(clockMatch[1]) * 60 + Number(clockMatch[2]);
+            } else if (secondsMatch) {
+                totalSeconds = Math.floor(Number(secondsMatch[1]));
+            }
+        }
+
+        if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+            return "通話時間情報なし";
+        }
+
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    function metadataText(value, fallback) {
+        return value === null ||
+            typeof value === "undefined" ||
+            String(value).trim() === ""
+            ? fallback
+            : String(value);
+    }
+
+    function getWebPageType(title, content) {
+        const scenario = `${title || ""} ${content || ""}`.toLowerCase();
+
+        if (/(ログイン|認証|口座|銀行|パスワード|本人確認)/.test(scenario)) {
+            return "login";
+        }
+        if (/(通販|購入|商品|注文|ショッピング|販売|返金|チケット)/.test(scenario)) {
+            return "shop";
+        }
+        if (/(警告|通知|凍結|不正|未納|セキュリティ|ウイルス|差押)/.test(scenario)) {
+            return "warning";
+        }
+        return "general";
+    }
+
+    function trainingUrlText(value) {
+        if (typeof value !== "string") {
+            return "訓練用URL情報なし";
+        }
+
+        const trimmed = value.trim();
+        return /^https?:\/\/(?:[a-z0-9-]+\.)+invalid(?:[:/][^\s]*)?$/i.test(trimmed)
+            ? trimmed
+            : "訓練用URL情報なし";
+    }
+
+
+    // =====================================
+    // iPhone風ステータスバー
+    // =====================================
+
+    function createStatusBar() {
+
+        const bar = createElement(
+            "div",
+            "iphone-statusbar"
+        );
+
+        bar.append(
+            createElement("span", "", "9:41"),
+            createElement("span", "", "●●●  Wi-Fi  ▰")
+        );
+
+        return bar;
+
+    }
+
+
+    // =====================================
+    // iPhone風ヘッダー
+    // =====================================
+
+    function createAppHeader(title) {
+
+        const header = createElement(
+            "div",
+            "iphone-app-header"
+        );
+
+        header.append(
+            createElement("span", "", "‹ 戻る"),
+            createElement("strong", "", title),
+            createElement("span", "", "•••")
+        );
+
+        return header;
+
+    }
+
+
+    // =====================================
+    // SMS画面
+    // =====================================
+
+    function createSMSView(content, question = {}) {
+
+        const view = createElement(
+            "div",
+            "iphone-sms-view"
+        );
+
+        view.appendChild(
+            createAppHeader("メッセージ")
+        );
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-sender",
+                metadataText(question.sender, "送信者情報なし")
+            )
+        );
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-date",
+                `電話番号：${metadataText(question.phoneNumber, "電話番号情報なし")}`
+            )
+        );
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-date",
+                formatReceivedAt(question.receivedAt)
+            )
+        );
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-message-bubble",
+                content
+            )
+        );
+
+        return view;
+
+    }
+
+
+    // =====================================
+    // メール画面
+    // =====================================
+
+    function createMailView(content, question = {}) {
+
+        const view = createElement(
+            "div",
+            "iphone-mail-view"
+        );
+
+        view.appendChild(
+            createAppHeader("メール")
+        );
+
+        const lines = content.split("\n");
+
+        const subjectLine = lines.find((line) => {
+            return line.startsWith("件名：");
+        });
+
+        const subject = subjectLine
+            ? subjectLine.replace("件名：", "")
+            : "受信メール";
+
+        const body = lines.filter((line) => {
+            return line !== subjectLine;
+        }).join("\n").replace(/^\n+|\n+$/g, "");
+
+        view.appendChild(
+            createElement(
+                "h3",
+                "iphone-mail-subject",
+                subject
+            )
+        );
+
+        const senderDetails = createElement(
+            "div",
+            "iphone-mail-sender"
+        );
+        senderDetails.append(
+            createElement(
+                "span",
+                "",
+                `差出人：${metadataText(question.sender, "差出人情報なし")}`
+            ),
+            document.createElement("br"),
+            createElement(
+                "span",
+                "",
+                `メールアドレス：${metadataText(question.senderAddress, "メールアドレス情報なし")}`
+            ),
+            document.createElement("br"),
+            createElement(
+                "span",
+                "",
+                `受信日時：${formatReceivedAt(question.receivedAt)}`
+            )
+        );
+        view.appendChild(senderDetails);
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-mail-body",
+                body
+            )
+        );
+
+        const toolbar = createElement(
+            "div",
+            "iphone-mail-toolbar"
+        );
+        toolbar.append(
+            createElement("span", "", "↩ 返信"),
+            createElement("span", "", "↪ 転送"),
+            createElement("span", "", "▱ アーカイブ")
+        );
+        view.appendChild(toolbar);
+
+        return view;
+
+    }
+
+
+    // =====================================
+    // Safari風Web画面
+    // =====================================
+
+    function createWebView(content, question = {}) {
+
+        const view = createElement(
+            "div",
+            "iphone-safari"
+        );
+
+        view.appendChild(
+            createAppHeader("Safari")
+        );
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-addressbar",
+                trainingUrlText(question.url)
+            )
+        );
+
+        const page = createElement(
+            "div",
+            `iphone-web-content iphone-web-${getWebPageType(question.title, content)}`
+        );
+
+        page.append(
+            createElement(
+                "h3",
+                "",
+                metadataText(question.title, "Webサイトの確認")
+            ),
+            createElement(
+                "p",
+                "",
+                content
+            )
+        );
+
+        view.appendChild(page);
+
+        return view;
+
+    }
+
+
+    // =====================================
+    // 電話画面
+    // =====================================
+
+    function createPhoneView(content, question = {}) {
+
+        const view = createElement(
+            "div",
+            "iphone-call"
+        );
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-call-title",
+                "通話記録"
+            )
+        );
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-caller",
+                metadataText(question.sender, "発信者情報なし")
+            )
+        );
+
+        const callStatus = createElement(
+            "div",
+            "iphone-call-status"
+        );
+        callStatus.append(
+            createElement(
+                "span",
+                "",
+                `電話番号：${metadataText(question.phoneNumber, "番号非表示")}`
+            ),
+            document.createElement("br"),
+            createElement(
+                "span",
+                "",
+                `通話時間：${formatCallDuration(question.callDuration)}`
+            )
+        );
+        view.appendChild(callStatus);
+
+        view.appendChild(
+            createElement(
+                "div",
+                "iphone-call-transcript",
+                content
+            )
+        );
+
+        const controls = createElement(
+            "div",
+            "iphone-call-controls"
+        );
+
+        const endCallButton = createElement(
+            "span",
+            "iphone-call-end"
+        );
+        endCallButton.setAttribute("aria-hidden", "true");
+
+        const endCallIcon = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "svg"
+        );
+        endCallIcon.setAttribute("viewBox", "0 0 24 24");
+        endCallIcon.setAttribute("width", "28");
+        endCallIcon.setAttribute("height", "28");
+        endCallIcon.setAttribute("aria-hidden", "true");
+        endCallIcon.setAttribute("focusable", "false");
+
+        const endCallPath = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "path"
+        );
+        endCallPath.setAttribute(
+            "d",
+            "M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.85 1.12-2.6 1.86-.2.2-.45.3-.72.3-.29 0-.55-.11-.76-.32L.29 11.06C.11 10.86 0 10.59 0 10.3s.11-.56.32-.76C3.45 6.56 7.53 4.7 12 4.7c4.47 0 8.55 1.86 11.68 4.84.21.2.32.47.32.76s-.11.56-.32.76l-2.47 2.47c-.2.21-.47.32-.76.32-.27 0-.52-.1-.72-.3-.75-.74-1.62-1.37-2.6-1.86-.33-.16-.56-.51-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"
+        );
+        endCallPath.setAttribute("fill", "currentColor");
+        endCallIcon.appendChild(endCallPath);
+        endCallButton.appendChild(endCallIcon);
+
+        controls.append(
+            createElement("span", "", "🔇"),
+            createElement("span", "", "⌨"),
+            createElement("span", "", "🔊"),
+            endCallButton
+        );
+
+        view.appendChild(controls);
+
+        return view;
+
+    }
+
+
+    // =====================================
+    // 問題内容表示
+    // =====================================
+
+    function displayQuestionContent(text, category, question = {}) {
+
+        questionContent.replaceChildren();
+
+        questionContent.className =
+            "question-content iphone-preview";
+
+        const content = String(text ?? "");
+
+        const frame = createElement(
+            "div",
+            "iphone-frame"
+        );
+
+        frame.appendChild(
+            createStatusBar()
+        );
+
+        let view;
+
+        switch (category) {
+
+            case "sms":
+
+                view = createSMSView(content, question);
+                break;
+
+            case "mail":
+
+                view = createMailView(content, question);
+                break;
+
+            case "web":
+
+                view = createWebView(content, question);
+                break;
+
+            case "phone":
+
+                view = createPhoneView(content, question);
+                break;
+
+            default:
+
+                view = createElement(
+                    "div",
+                    "iphone-mail-body",
+                    content
+                );
+
+        }
+
+        frame.appendChild(view);
+
+        questionContent.appendChild(frame);
 
     }
 
@@ -330,7 +808,9 @@ document.addEventListener("DOMContentLoaded", () => {
             question.title;
 
         displayQuestionContent(
-            question.content
+            question.content,
+            question.category,
+            question
         );
 
         showScreen("quiz-screen");
@@ -357,8 +837,10 @@ document.addEventListener("DOMContentLoaded", () => {
             state.requestedCount
         );
 
-        if (!Array.isArray(selectedQuestions) ||
-            selectedQuestions.length === 0) {
+        if (
+            !Array.isArray(selectedQuestions) ||
+            selectedQuestions.length === 0
+        ) {
 
             setupMessage.textContent =
                 "出題できる問題がありません。";
@@ -460,6 +942,45 @@ document.addEventListener("DOMContentLoaded", () => {
         explanationText.textContent =
             question.explanation;
 
+        const explanationBox = explanationText.parentElement;
+        const previousPoints = explanationBox.querySelector(
+            ".suspicious-points"
+        );
+        if (previousPoints) {
+            previousPoints.remove();
+        }
+
+        if (
+            Array.isArray(question.suspiciousPoints) &&
+            question.suspiciousPoints.length > 0
+        ) {
+            const pointsSection = createElement(
+                "div",
+                "suspicious-points"
+            );
+            pointsSection.appendChild(
+                createElement("h3", "", "確認ポイント")
+            );
+
+            const pointsList = createElement("ul");
+            question.suspiciousPoints.forEach((point) => {
+                if (
+                    point !== null &&
+                    typeof point !== "undefined" &&
+                    String(point).trim() !== ""
+                ) {
+                    pointsList.appendChild(
+                        createElement("li", "", point)
+                    );
+                }
+            });
+
+            if (pointsList.childElementCount > 0) {
+                pointsSection.appendChild(pointsList);
+                explanationBox.appendChild(pointsSection);
+            }
+        }
+
         const isLastQuestion =
             state.currentIndex >=
             state.questions.length - 1;
@@ -540,7 +1061,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
             history.unshift(result);
 
-            // 最新20件だけ保存
             const limited = history.slice(0, 20);
 
             localStorage.setItem(
@@ -561,7 +1081,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     // =====================================
-    // ベストスコア取得
+    // ベストスコア
     // =====================================
 
     function getBestScore() {
@@ -643,7 +1163,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (score >= bestScore && score > 0) {
 
-            message += "\n今回のモードでベストスコア達成！";
+            message +=
+                "\n今回のモードでベストスコア達成！";
 
         }
 
@@ -791,7 +1312,7 @@ document.addEventListener("DOMContentLoaded", () => {
         updateSetupMessage();
 
         console.log(
-            "PHISHING HUNTER 起動完了"
+            "PHISHING HUNTER Ver.1.1 起動完了"
         );
 
         if (typeof QUESTIONS !== "undefined") {

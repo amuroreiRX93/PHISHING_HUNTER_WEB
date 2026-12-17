@@ -27,11 +27,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const screens = document.querySelectorAll(".screen");
 
     const startButton = $("start-button");
+    const historyButton = $("history-button");
     const beginTrainingButton = $("begin-training");
     const modeBackButton = $("mode-back-button");
+    const historyList = $("history-list");
+    const historyBackButton = $("history-back-button");
+    const playerNameForm = $("player-name-form");
+    const playerNameInput = $("player-name-input");
+    const playerNameDisplay = $("player-name-display");
+    const playerNameMessage = $("player-name-message");
+    const personalBestPreview = $("personal-best-preview");
+    const personalBestResult = $("personal-best-result");
+    const shareXButton = $("share-x-button");
+    const shareXStatus = $("share-x-status");
 
     const categoryButtons =
-        document.querySelectorAll(".selection-button");
+        document.querySelectorAll(".selection-button[data-category]");
+
+    const difficultyButtons =
+        document.querySelectorAll(".selection-button[data-difficulty]");
 
     const countButtons =
         document.querySelectorAll(".count-button");
@@ -61,9 +75,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const incorrectCount = $("incorrect-count");
     const accuracyRate = $("accuracy-rate");
     const resultMessage = $("result-message");
+    const genreAnalysisList = $("genre-analysis-list");
 
     const retryButton = $("retry-button");
+    const reviewWrongButton = $("review-wrong-button");
     const homeButton = $("home-button");
+    const resultBadge = $("result-badge");
+    const resultHeading = $("result-heading");
 
 
     // =====================================
@@ -73,9 +91,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const state = {
 
         category: "all",
+        difficulty: "all",
         requestedCount: 10,
+        playerName: "",
 
         questions: [],
+        responses: [],
+        reviewQuestions: [],
+        mode: "normal",
 
         currentIndex: 0,
 
@@ -102,6 +125,14 @@ document.addEventListener("DOMContentLoaded", () => {
         web: "Webサイト",
         phone: "電話"
 
+    };
+
+    const difficultyLabels = {
+        all: "すべて",
+        "初級": "初級",
+        "中級": "中級",
+        "上級": "上級",
+        "鬼級": "鬼級"
     };
 
 
@@ -164,12 +195,20 @@ document.addEventListener("DOMContentLoaded", () => {
             return 0;
         }
 
-        if (state.category === "all") {
-            return QUESTIONS.length;
+        if (state.difficulty !== "all") {
+            if (typeof getQuestionsByDifficulty !== "function") {
+                return 0;
+            }
+
+            return getQuestionsByDifficulty(
+                state.difficulty,
+                state.category
+            ).length;
         }
 
         return QUESTIONS.filter((question) => {
-            return question.category === state.category;
+            return state.category === "all" ||
+                question.category === state.category;
         }).length;
 
     }
@@ -187,6 +226,10 @@ document.addEventListener("DOMContentLoaded", () => {
             state.requestedCount,
             available
         );
+        updatePersonalBestPreview(actual);
+        const selectionLabel =
+            `${categoryLabels[state.category]} / ` +
+            `${difficultyLabels[state.difficulty]}`;
 
         if (available === 0) {
 
@@ -203,14 +246,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (state.requestedCount > available) {
 
             setupMessage.textContent =
-                `${categoryLabels[state.category]}は` +
+                `${selectionLabel}は` +
                 `${available}問収録されています。` +
                 `今回は${actual}問を出題します。`;
 
         } else {
 
             setupMessage.textContent =
-                `${categoryLabels[state.category]}から` +
+                `${selectionLabel}から` +
                 `${actual}問をランダム出題します。`;
 
         }
@@ -230,6 +273,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
             selectButton(
                 categoryButtons,
+                button
+            );
+
+            updateSetupMessage();
+
+        });
+
+    });
+
+    difficultyButtons.forEach((button) => {
+
+        button.addEventListener("click", () => {
+
+            state.difficulty = button.dataset.difficulty;
+
+            selectButton(
+                difficultyButtons,
                 button
             );
 
@@ -347,21 +407,6 @@ document.addEventListener("DOMContentLoaded", () => {
             String(value).trim() === ""
             ? fallback
             : String(value);
-    }
-
-    function getWebPageType(title, content) {
-        const scenario = `${title || ""} ${content || ""}`.toLowerCase();
-
-        if (/(ログイン|認証|口座|銀行|パスワード|本人確認)/.test(scenario)) {
-            return "login";
-        }
-        if (/(通販|購入|商品|注文|ショッピング|販売|返金|チケット)/.test(scenario)) {
-            return "shop";
-        }
-        if (/(警告|通知|凍結|不正|未納|セキュリティ|ウイルス|差押)/.test(scenario)) {
-            return "warning";
-        }
-        return "general";
     }
 
     function trainingUrlText(value) {
@@ -582,7 +627,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const page = createElement(
             "div",
-            `iphone-web-content iphone-web-${getWebPageType(question.title, content)}`
+            "iphone-web-content"
         );
 
         page.append(
@@ -822,9 +867,104 @@ document.addEventListener("DOMContentLoaded", () => {
     // 訓練開始
     // =====================================
 
+    function shuffleQuestions(questions) {
+
+        const shuffled = questions.slice();
+
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(
+                Math.random() * (i + 1)
+            );
+            [shuffled[i], shuffled[j]] =
+                [shuffled[j], shuffled[i]];
+        }
+
+        return shuffled;
+
+    }
+
+    function getBalancedQuestions(count) {
+
+        const categories = ["mail", "sms", "web", "phone"];
+        const pools = {};
+        const selectedByCategory = {};
+
+        categories.forEach((category) => {
+            if (state.difficulty === "all") {
+                const available = QUESTIONS.filter((question) => {
+                    return question.category === category;
+                }).length;
+                pools[category] = getQuestions(
+                    category,
+                    available
+                );
+            } else {
+                pools[category] = shuffleQuestions(
+                    getQuestionsByDifficulty(
+                        state.difficulty,
+                        category
+                    )
+                );
+            }
+
+            selectedByCategory[category] = [];
+        });
+
+        const available = categories.reduce((total, category) => {
+            return total + pools[category].length;
+        }, 0);
+        const target = Math.min(count, available);
+        let selectedCount = 0;
+
+        while (selectedCount < target) {
+            const eligible = categories.filter((category) => {
+                return selectedByCategory[category].length <
+                    pools[category].length;
+            });
+
+            if (eligible.length === 0) {
+                break;
+            }
+
+            const leastSelected = Math.min(
+                ...eligible.map((category) => {
+                    return selectedByCategory[category].length;
+                })
+            );
+            const leastFilled = eligible.filter((category) => {
+                return selectedByCategory[category].length === leastSelected;
+            });
+            const category = leastFilled[
+                Math.floor(Math.random() * leastFilled.length)
+            ];
+            const nextIndex =
+                selectedByCategory[category].length;
+
+            selectedByCategory[category].push(
+                pools[category][nextIndex]
+            );
+            selectedCount++;
+        }
+
+        const selected = [];
+        categories.forEach((category) => {
+            selected.push(...selectedByCategory[category]);
+        });
+
+        return shuffleQuestions(selected);
+
+    }
+
     function startTraining() {
 
-        if (typeof getQuestions !== "function") {
+        if (
+            typeof getQuestions !== "function" ||
+            typeof getWrongQuestions !== "function" ||
+            (
+                state.difficulty !== "all" &&
+                typeof getQuestionsByDifficulty !== "function"
+            )
+        ) {
 
             setupMessage.textContent =
                 "questions.jsが読み込まれていません。";
@@ -832,10 +972,31 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const selectedQuestions = getQuestions(
-            state.category,
-            state.requestedCount
+        const available = getAvailableCount();
+        const actualCount = Math.min(
+            state.requestedCount,
+            available
         );
+        let selectedQuestions;
+
+        if (state.category === "all") {
+            selectedQuestions = getBalancedQuestions(actualCount);
+        } else if (state.difficulty === "all") {
+            selectedQuestions = getQuestions(
+                state.category,
+                actualCount
+            );
+        } else {
+            const pool = getQuestionsByDifficulty(
+                state.difficulty,
+                state.category
+            );
+
+            selectedQuestions = shuffleQuestions(pool).slice(
+                0,
+                actualCount
+            );
+        }
 
         if (
             !Array.isArray(selectedQuestions) ||
@@ -849,12 +1010,39 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         state.questions = selectedQuestions;
+        state.responses = [];
+        state.reviewQuestions = [];
+        state.mode = "normal";
+        reviewWrongButton.hidden = true;
 
         state.currentIndex = 0;
 
         state.correct = 0;
         state.incorrect = 0;
 
+        state.answered = false;
+
+        state.startedAt = Date.now();
+        state.finishedAt = null;
+
+        renderQuestion();
+
+    }
+
+    function startReview() {
+
+        if (state.reviewQuestions.length === 0) {
+            return;
+        }
+
+        state.mode = "review";
+        state.questions = shuffleQuestions(state.reviewQuestions);
+        state.responses = [];
+        reviewWrongButton.hidden = true;
+
+        state.currentIndex = 0;
+        state.correct = 0;
+        state.incorrect = 0;
         state.answered = false;
 
         state.startedAt = Date.now();
@@ -889,6 +1077,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const isCorrect =
             userAnswer === question.answer;
+
+        state.responses.push({
+            questionId: question.id,
+            isCorrect: isCorrect
+        });
 
         if (isCorrect) {
             state.correct++;
@@ -1041,6 +1234,92 @@ document.addEventListener("DOMContentLoaded", () => {
 
     }
 
+    function renderGenreAnalysis() {
+
+        genreAnalysisList.replaceChildren();
+
+        if (typeof getGenreStatistics !== "function") {
+            console.error(
+                "ジャンル別成績の集計関数が読み込まれていません。"
+            );
+            genreAnalysisList.textContent =
+                "ジャンル別成績を表示できません。";
+            return;
+        }
+
+        const statistics = getGenreStatistics(state.responses);
+        const categories = state.category === "all"
+            ? ["mail", "sms", "web", "phone"]
+            : [state.category];
+
+        categories.forEach((category) => {
+            const result = statistics[category];
+            const label = categoryLabels[category];
+            const hasQuestions = result.total > 0;
+            const row = createElement(
+                "div",
+                "genre-stat-row"
+            );
+            const header = createElement(
+                "div",
+                "genre-stat-header"
+            );
+
+            header.append(
+                createElement("strong", "genre-stat-name", label),
+                createElement(
+                    "span",
+                    "genre-stat-count",
+                    hasQuestions
+                        ? `正解 ${result.correct} / 出題 ${result.total}`
+                        : ""
+                ),
+                createElement(
+                    "span",
+                    "genre-stat-rate",
+                    hasQuestions
+                        ? `${result.accuracy}%`
+                        : "未出題"
+                )
+            );
+
+            const bar = createElement(
+                "div",
+                "genre-stat-bar"
+            );
+            bar.setAttribute(
+                "role",
+                hasQuestions ? "progressbar" : "img"
+            );
+            bar.setAttribute(
+                "aria-label",
+                hasQuestions
+                    ? `${label}の正答率 ${result.accuracy}%`
+                    : `${label}は未出題`
+            );
+
+            if (hasQuestions) {
+                bar.setAttribute("aria-valuemin", "0");
+                bar.setAttribute("aria-valuemax", "100");
+                bar.setAttribute(
+                    "aria-valuenow",
+                    String(result.accuracy)
+                );
+
+                const fill = createElement(
+                    "div",
+                    "genre-stat-fill"
+                );
+                fill.style.width = `${result.accuracy}%`;
+                bar.appendChild(fill);
+            }
+
+            row.append(header, bar);
+            genreAnalysisList.appendChild(row);
+        });
+
+    }
+
 
     // =====================================
     // 成績保存
@@ -1050,7 +1329,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         try {
 
-            const key = "phishing_hunter_history";
+            const key = result.mode === "review"
+                ? "phishing_hunter_review_history"
+                : "phishing_hunter_history";
 
             const saved = JSON.parse(
                 localStorage.getItem(key) || "[]"
@@ -1079,47 +1360,305 @@ document.addEventListener("DOMContentLoaded", () => {
 
     }
 
+    function formatHistoryDate(value) {
+
+        const timestamp = Date.parse(value);
+
+        if (!Number.isFinite(timestamp)) {
+            return "日時不明";
+        }
+
+        return new Date(timestamp).toLocaleString(
+            "ja-JP",
+            {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit"
+            }
+        );
+
+    }
+
+    function renderHistory() {
+
+        historyList.replaceChildren();
+
+        const readHistory = (key) => {
+            const raw = localStorage.getItem(key);
+            const records = raw === null ? [] : JSON.parse(raw);
+
+            if (!Array.isArray(records)) {
+                throw new Error(`成績履歴の形式が不正です: ${key}`);
+            }
+
+            return records.filter((record) => {
+                return record && typeof record === "object";
+            });
+        };
+
+        let history;
+
+        try {
+            const normalHistory = readHistory(
+                "phishing_hunter_history"
+            ).map((record) => {
+                return Object.assign({}, record, {
+                    mode: record.mode || "normal"
+                });
+            });
+            const reviewHistory = readHistory(
+                "phishing_hunter_review_history"
+            ).map((record) => {
+                return Object.assign({}, record, {
+                    mode: "review"
+                });
+            });
+
+            history = normalHistory.concat(reviewHistory);
+        } catch (error) {
+            console.warn(
+                "成績履歴の読み込みに失敗しました。",
+                error
+            );
+            historyList.textContent =
+                "成績履歴を読み込めませんでした。";
+            return;
+        }
+
+        const timestamp = (record) => {
+            const value = Date.parse(record.date);
+            return Number.isFinite(value) ? value : 0;
+        };
+
+        history.sort((a, b) => timestamp(b) - timestamp(a));
+
+        const recentHistory = history.slice(0, 20);
+
+        if (recentHistory.length === 0) {
+            historyList.textContent =
+                "成績履歴はまだありません。訓練を完了すると、ここに表示されます。";
+            return;
+        }
+
+        recentHistory.forEach((record) => {
+            const total = Number.isFinite(Number(record.total))
+                ? Number(record.total)
+                : null;
+            const correct = Number.isFinite(Number(record.correct))
+                ? Number(record.correct)
+                : null;
+            const score = Number.isFinite(Number(record.score))
+                ? Number(record.score)
+                : total > 0 && correct !== null
+                    ? Math.round((correct / total) * 100)
+                    : null;
+            const category =
+                categoryLabels[record.category] || "不明";
+            const difficulty =
+                difficultyLabels[record.difficulty] || "未記録";
+            const entry = createElement(
+                "article",
+                "history-entry"
+            );
+            const heading = createElement(
+                "div",
+                "history-entry-heading"
+            );
+            const mode = record.mode === "review"
+                ? "復習"
+                : "通常訓練";
+            const date = createElement(
+                "time",
+                "history-entry-date",
+                formatHistoryDate(record.date)
+            );
+
+            if (typeof record.date === "string") {
+                date.dateTime = record.date;
+            }
+
+            heading.append(
+                createElement("strong", "history-entry-mode", mode),
+                date
+            );
+
+            const details = createElement(
+                "div",
+                "history-entry-details"
+            );
+            details.append(
+                createElement("span", "", `ジャンル：${category}`),
+                createElement("span", "", `難易度：${difficulty}`),
+                createElement(
+                    "span",
+                    "",
+                    `問題数：${total === null ? "—" : `${total}問`}`
+                ),
+                createElement(
+                    "span",
+                    "",
+                    `正解数：${correct === null ? "—" : `${correct} / ${total ?? "—"}`}`
+                ),
+                createElement(
+                    "span",
+                    "history-entry-score",
+                    `正答率：${score === null ? "—" : `${score}%`}`
+                )
+            );
+
+            entry.append(heading, details);
+            historyList.appendChild(entry);
+        });
+
+    }
+
 
     // =====================================
     // ベストスコア
     // =====================================
 
-    function getBestScore() {
+    function getBestScore(
+        category = state.category,
+        difficulty = state.difficulty,
+        total = state.questions.length
+    ) {
+
+        const history = JSON.parse(
+            localStorage.getItem("phishing_hunter_history") || "[]"
+        );
+        const personalBests = JSON.parse(
+            localStorage.getItem("phishing_hunter_personal_bests") || "[]"
+        );
+
+        if (!Array.isArray(history) || !Array.isArray(personalBests)) {
+            throw new TypeError("成績履歴の形式が正しくありません。");
+        }
+
+        const matchingResults = history.concat(personalBests).filter((item) => {
+
+            return (
+                item &&
+                item.mode !== "review" &&
+                item.category === category &&
+                item.difficulty === difficulty &&
+                Number(item.total) === Number(total) &&
+                Number.isFinite(Number(item.score))
+            );
+
+        });
+
+        if (matchingResults.length === 0) {
+            return null;
+        }
+
+        return Math.max(
+            ...matchingResults.map((item) => Number(item.score))
+        );
+
+    }
+
+
+    function savePersonalBest(result) {
 
         try {
 
-            const history = JSON.parse(
-                localStorage.getItem(
-                    "phishing_hunter_history"
-                ) || "[]"
+            const saved = JSON.parse(
+                localStorage.getItem("phishing_hunter_personal_bests") || "[]"
             );
 
-            if (!Array.isArray(history)) {
-                return 0;
+            if (!Array.isArray(saved)) {
+                throw new TypeError("自己ベストの形式が正しくありません。");
             }
 
-            const sameMode = history.filter((item) => {
-
+            const personalBests = saved;
+            const matchingIndex = personalBests.findIndex((item) => {
                 return (
-                    item.category === state.category &&
-                    item.total === state.questions.length
+                    item &&
+                    item.mode !== "review" &&
+                    item.category === result.category &&
+                    item.difficulty === result.difficulty &&
+                    Number(item.total) === Number(result.total)
                 );
-
             });
+            const existingScore = matchingIndex === -1
+                ? null
+                : Number.isFinite(
+                    Number(personalBests[matchingIndex].score)
+                )
+                    ? Number(personalBests[matchingIndex].score)
+                    : null;
 
-            if (sameMode.length === 0) {
-                return 0;
+            if (
+                matchingIndex === -1 ||
+                !Number.isFinite(existingScore) ||
+                result.score > existingScore
+            ) {
+                const bestRecord = {
+                    mode: "normal",
+                    category: result.category,
+                    difficulty: result.difficulty,
+                    total: result.total,
+                    score: result.score,
+                    date: result.date
+                };
+
+                if (matchingIndex === -1) {
+                    personalBests.push(bestRecord);
+                } else {
+                    personalBests[matchingIndex] = bestRecord;
+                }
             }
 
-            return Math.max(
-                ...sameMode.map((item) => {
-                    return Number(item.score) || 0;
-                })
+            localStorage.setItem(
+                "phishing_hunter_personal_bests",
+                JSON.stringify(personalBests)
             );
+
+            return true;
 
         } catch (error) {
 
-            return 0;
+            console.warn("自己ベストを保存できませんでした。", error);
+            return false;
+
+        }
+
+    }
+
+
+    function updatePersonalBestPreview(total) {
+
+        const selectionLabel =
+            `${categoryLabels[state.category]} / ` +
+            `${difficultyLabels[state.difficulty]} / ${total}問`;
+
+        if (total === 0) {
+            personalBestPreview.textContent =
+                "この設定の自己ベスト：出題できる問題がありません。";
+
+            return;
+        }
+
+        try {
+
+            const bestScore = getBestScore(
+                state.category,
+                state.difficulty,
+                total
+            );
+
+            personalBestPreview.textContent =
+                bestScore === null
+                    ? `この設定の自己ベスト：記録なし（${selectionLabel}）`
+                    : `この設定の自己ベスト：${bestScore}%（${selectionLabel}）`;
+
+        } catch (error) {
+
+            console.warn("自己ベストを読み込めませんでした。", error);
+            personalBestPreview.textContent =
+                "この設定の自己ベストを読み込めませんでした。";
 
         }
 
@@ -1130,7 +1669,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // 結果メッセージ
     // =====================================
 
-    function getResultMessage(score, bestScore) {
+    function getResultMessage(score, bestScore, bestAvailable) {
 
         let message = "";
 
@@ -1161,10 +1700,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         }
 
-        if (score >= bestScore && score > 0) {
+        if (
+            state.mode === "normal" &&
+            bestAvailable &&
+            (bestScore === null || score > bestScore)
+        ) {
 
             message +=
-                "\n今回のモードでベストスコア達成！";
+                "\n今回の設定で自己ベスト更新！";
 
         }
 
@@ -1193,7 +1736,23 @@ document.addEventListener("DOMContentLoaded", () => {
             (state.finishedAt - state.startedAt) / 1000
         );
 
-        const previousBest = getBestScore();
+        let previousBest = null;
+        let bestAvailable = true;
+        let bestStatusError = "";
+
+        if (state.mode === "normal") {
+            try {
+                previousBest = getBestScore(
+                    state.category,
+                    state.difficulty,
+                    total
+                );
+            } catch (error) {
+                bestAvailable = false;
+                bestStatusError = "自己ベストを読み込めませんでした。";
+                console.warn("自己ベストを読み込めませんでした。", error);
+            }
+        }
 
         finalScore.textContent = score;
 
@@ -1206,11 +1765,31 @@ document.addEventListener("DOMContentLoaded", () => {
         accuracyRate.textContent =
             `${score}%`;
 
+        shareXStatus.textContent = "";
+        renderGenreAnalysis();
+
+        state.reviewQuestions =
+            getWrongQuestions(state.responses);
+        reviewWrongButton.hidden =
+            state.reviewQuestions.length === 0;
+        resultBadge.textContent =
+            state.mode === "review"
+                ? "REVIEW COMPLETE"
+                : "TRAINING COMPLETE";
+        resultHeading.textContent =
+            state.mode === "review"
+                ? "復習終了！"
+                : "訓練終了！";
+
         const result = {
 
             date: new Date().toISOString(),
 
+            mode: state.mode,
+
             category: state.category,
+
+            difficulty: state.difficulty,
 
             total: total,
 
@@ -1226,10 +1805,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
         saveResult(result);
 
+        if (
+            state.mode === "normal" &&
+            !savePersonalBest(result)
+        ) {
+            bestAvailable = false;
+            bestStatusError = "自己ベストを保存できませんでした。";
+        }
+
+        if (state.mode === "review") {
+            personalBestResult.textContent =
+                "復習モードは自己ベストの対象外です。";
+        } else if (!bestAvailable) {
+            personalBestResult.textContent = bestStatusError;
+        } else {
+            const bestScore =
+                previousBest === null
+                    ? score
+                    : Math.max(score, previousBest);
+            personalBestResult.textContent =
+                `今回の設定の自己ベスト：${bestScore}% ` +
+                `（${categoryLabels[state.category]} / ` +
+                `${difficultyLabels[state.difficulty]} / ${total}問）`;
+        }
+
         resultMessage.textContent =
             getResultMessage(
                 score,
-                previousBest
+                previousBest,
+                bestAvailable
             );
 
         progressFill.style.width = "100%";
@@ -1248,6 +1852,78 @@ document.addEventListener("DOMContentLoaded", () => {
         updateSetupMessage();
 
         showScreen("mode-screen");
+
+    });
+
+    playerNameForm.addEventListener("submit", (event) => {
+
+        event.preventDefault();
+
+        const playerName = sanitizePlayerName(playerNameInput.value);
+        const characterCount = Array.from(playerName).length;
+
+        if (characterCount < 1 || characterCount > 16) {
+            playerNameMessage.textContent =
+                "プレイヤーネームは1〜16文字で入力してください。";
+
+            return;
+        }
+
+        try {
+            localStorage.setItem(
+                "phishing_hunter_player_name",
+                playerName
+            );
+            state.playerName = playerName;
+            updatePlayerNameDisplay();
+            playerNameInput.value = playerName;
+            playerNameMessage.textContent =
+                "プレイヤーネームを保存しました。";
+        } catch (error) {
+            console.warn("プレイヤーネームを保存できませんでした。", error);
+            playerNameMessage.textContent =
+                "名前を保存できませんでした。ブラウザの保存設定を確認してください。";
+        }
+
+    });
+
+    shareXButton.addEventListener("click", () => {
+
+        const publicUrl = getPublicAppUrl();
+
+        if (!publicUrl) {
+            shareXStatus.textContent =
+                "公開URLを確認できません。HTTPSで公開したサイトからお試しください。";
+
+            return;
+        }
+
+        const playerName = state.playerName || "ゲスト";
+        const modeLabel =
+            state.mode === "review" ? "復習" : "通常訓練";
+        const postText =
+            `${playerName}さんのPHISHING HUNTER ${modeLabel}結果\n` +
+            `正答率：${calculateScore()}%（${state.questions.length}問）\n` +
+            publicUrl;
+        const composeUrl =
+            new URL("https://twitter.com/intent/tweet");
+
+        composeUrl.searchParams.set("text", postText);
+        window.open(
+            composeUrl.toString(),
+            "_blank",
+            "noopener,noreferrer"
+        );
+
+        shareXStatus.textContent =
+            "Xの投稿画面を開きました。内容を確認してから投稿してください。";
+
+    });
+
+    historyButton.addEventListener("click", () => {
+
+        renderHistory();
+        showScreen("history-screen");
 
     });
 
@@ -1284,6 +1960,11 @@ document.addEventListener("DOMContentLoaded", () => {
         nextQuestion
     );
 
+    reviewWrongButton.addEventListener(
+        "click",
+        startReview
+    );
+
 
     retryButton.addEventListener("click", () => {
 
@@ -1300,6 +1981,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     });
 
+    historyBackButton.addEventListener("click", () => {
+
+        showScreen("home-screen");
+
+    });
+
 
     // =====================================
     // 初期化
@@ -1309,6 +1996,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         showScreen("home-screen");
 
+        loadPlayerName();
         updateSetupMessage();
 
         console.log(
@@ -1322,6 +2010,103 @@ document.addEventListener("DOMContentLoaded", () => {
             );
 
         }
+
+    }
+
+    function sanitizePlayerName(value) {
+
+        return String(value || "")
+            .replace(/[\u0000-\u001F\u007F]/g, "")
+            .trim();
+
+    }
+
+
+    function updatePlayerNameDisplay() {
+
+        playerNameDisplay.textContent =
+            `プレイヤー：${state.playerName || "ゲスト"}`;
+
+    }
+
+
+    function loadPlayerName() {
+
+        try {
+
+            const savedName = localStorage.getItem(
+                "phishing_hunter_player_name"
+            );
+            const playerName = sanitizePlayerName(savedName);
+            const characterCount = Array.from(playerName).length;
+
+            if (characterCount >= 1 && characterCount <= 16) {
+                state.playerName = playerName;
+                playerNameInput.value = playerName;
+            }
+
+        } catch (error) {
+
+            console.warn("プレイヤーネームを読み込めませんでした。", error);
+            playerNameMessage.textContent =
+                "保存済みの名前を読み込めませんでした。";
+
+        }
+
+        updatePlayerNameDisplay();
+
+    }
+
+
+    function getPublicAppUrl() {
+
+        const canonicalLink =
+            document.querySelector('link[rel="canonical"]');
+        const candidates = [
+            canonicalLink ? canonicalLink.href : "",
+            window.location.href
+        ];
+
+        for (const candidate of candidates) {
+
+            if (!candidate) {
+                continue;
+            }
+
+            try {
+
+                const url = new URL(candidate);
+                const hostname = url.hostname.toLowerCase();
+                const isLocalHost =
+                    hostname === "localhost" ||
+                    hostname.endsWith(".localhost") ||
+                    hostname === "127.0.0.1" ||
+                    hostname === "::1" ||
+                    hostname === "[::1]" ||
+                    hostname.endsWith(".local");
+
+                if (
+                    url.protocol !== "https:" ||
+                    isLocalHost ||
+                    url.username ||
+                    url.password
+                ) {
+                    continue;
+                }
+
+                url.search = "";
+                url.hash = "";
+
+                return url.toString();
+
+            } catch (error) {
+                console.warn("公開URLを解析できませんでした。", error);
+                continue;
+            }
+
+        }
+
+        return null;
 
     }
 

@@ -68,12 +68,65 @@
                     日常に潜むフィッシング詐欺を見抜こう。
                 </p>
 
+                <div class="player-profile">
+
+                    <p id="player-name-display" class="player-name-display">
+                        プレイヤー：ゲスト
+                    </p>
+
+                    <form id="player-name-form">
+
+                        <label for="player-name-input">
+                            プレイヤーネーム（1〜16文字）
+                        </label>
+
+                        <div class="player-name-fields">
+
+                            <input
+                                id="player-name-input"
+                                type="text"
+                                maxlength="32"
+                                autocomplete="nickname"
+                                aria-describedby="player-name-note player-name-message"
+                            >
+
+                            <button
+                                class="secondary-button"
+                                type="submit"
+                            >
+                                登録・変更
+                            </button>
+
+                        </div>
+
+                        <p id="player-name-note" class="player-name-note">
+                            ニックネームのみ入力してください。個人情報は不要です。
+                        </p>
+
+                        <p
+                            id="player-name-message"
+                            class="player-name-message"
+                            role="status"
+                        ></p>
+
+                    </form>
+
+                </div>
+
                 <button
                     id="start-button"
                     class="primary-button"
                     type="button"
                 >
                     判別に挑戦する
+                </button>
+
+                <button
+                    id="history-button"
+                    class="secondary-button"
+                    type="button"
+                >
+                    成績履歴
                 </button>
 
             </div>
@@ -103,6 +156,38 @@
                     <h3>電話</h3>
                     <p>詐欺電話の手口を学ぶ</p>
                 </div>
+
+            </div>
+
+        </section>
+
+        <section id="history-screen" class="screen">
+
+            <div class="section-heading">
+
+                <h2>TRAINING HISTORY</h2>
+
+                <p>
+                    通常訓練と復習の直近20回分を表示します。
+                </p>
+
+            </div>
+
+            <div class="history-panel">
+
+                <div
+                    id="history-list"
+                    class="history-list"
+                    aria-live="polite"
+                ></div>
+
+                <button
+                    id="history-back-button"
+                    class="secondary-button"
+                    type="button"
+                >
+                    タイトルへ戻る
+                </button>
 
             </div>
 
@@ -179,6 +264,56 @@
 
                 <div class="setting-group">
 
+                    <h3>難易度</h3>
+
+                    <div class="selection-grid">
+
+                        <button
+                            class="selection-button selected"
+                            data-difficulty="all"
+                            type="button"
+                        >
+                            すべて
+                        </button>
+
+                        <button
+                            class="selection-button"
+                            data-difficulty="初級"
+                            type="button"
+                        >
+                            初級
+                        </button>
+
+                        <button
+                            class="selection-button"
+                            data-difficulty="中級"
+                            type="button"
+                        >
+                            中級
+                        </button>
+
+                        <button
+                            class="selection-button"
+                            data-difficulty="上級"
+                            type="button"
+                        >
+                            上級
+                        </button>
+
+                        <button
+                            class="selection-button"
+                            data-difficulty="鬼級"
+                            type="button"
+                        >
+                            鬼級
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div class="setting-group">
+
                     <h3>問題数</h3>
 
                     <div class="selection-grid">
@@ -228,6 +363,12 @@
                 </div>
 
                 <p id="setup-message" class="setup-message" role="status"></p>
+
+                <p
+                    id="personal-best-preview"
+                    class="personal-best-preview"
+                    aria-live="polite"
+                ></p>
 
                 <button
                     id="begin-training"
@@ -381,11 +522,11 @@
 
             <div class="final-result">
 
-                <div class="result-badge">
+                <div id="result-badge" class="result-badge">
                     TRAINING COMPLETE
                 </div>
 
-                <h2>訓練終了！</h2>
+                <h2 id="result-heading">訓練終了！</h2>
 
                 <div class="score-display">
 
@@ -439,9 +580,55 @@
 
                 </div>
 
+                <section
+                    class="genre-analysis"
+                    aria-labelledby="genre-analysis-heading"
+                >
+
+                    <h3 id="genre-analysis-heading">
+                        ジャンル別正答率
+                    </h3>
+
+                    <div
+                        id="genre-analysis-list"
+                        class="genre-analysis-list"
+                        aria-live="polite"
+                    ></div>
+
+                </section>
+
                 <p id="result-message">
                     お疲れさまでした！
                 </p>
+
+                <p
+                    id="personal-best-result"
+                    class="personal-best-result"
+                    aria-live="polite"
+                ></p>
+
+                <button
+                    id="share-x-button"
+                    class="secondary-button"
+                    type="button"
+                >
+                    Xでシェア
+                </button>
+
+                <p
+                    id="share-x-status"
+                    class="share-x-status"
+                    role="status"
+                ></p>
+
+                <button
+                    id="review-wrong-button"
+                    class="primary-button"
+                    type="button"
+                    hidden
+                >
+                    間違えた問題を復習する
+                </button>
 
                 <button
                     id="retry-button"
